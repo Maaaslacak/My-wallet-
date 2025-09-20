@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>My Wallet App</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align:center; padding:40px 20px; background-color:#f4f4f4; margin:0; }
+  h1 { font-size:32px; margin-bottom:10px; }
+  #balance { font-size:48px; margin:10px 0 5px; color:#4CAF50; }
+  #reset-countdown { font-size:14px; color:#555; margin-bottom:20px; }
+  .section { margin-top:50px; }
+  .item-box { background:white; padding:15px; margin:15px auto; width:95%; max-width:500px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); display:flex; justify-content:space-between; position:relative; align-items:center; }
+  .item-left { text-align:left; flex-grow:1; }
+  .item-title { font-size:18px; font-weight:bold; }
+  .item-desc { color:#888; font-size:14px; margin-top:5px; }
+  .item-btn { background-color:#2196F3; color:white; padding:10px 16px; font-size:14px; border:none; border-radius:6px; cursor:pointer; white-space:nowrap; min-width:120px; }
+  .item-btn:disabled { background-color:#aaa; cursor:not-allowed; }
+  .usage-info { font-size:12px; color:#555; margin-top:5px; }
+  .bonus-star { position:absolute; top:-8px; left:-8px; font-size:12px; font-weight:bold; color:gold; transform:rotate(-45deg); padding:2px 4px; background:rgba(255,255,255,0.8); border-radius:3px; pointer-events:none; z-index:10; }
+  .bonus-used { color:pink; }
+
+  /* Modal styles */
+  .modal-bg { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); display:flex; justify-content:center; align-items:center; z-index:100; }
+  .modal { background:white; padding:20px; border-radius:8px; text-align:center; max-width:300px; width:80%; }
+  .modal button { margin:10px 5px; padding:8px 16px; border:none; border-radius:5px; cursor:pointer; font-size:14px; }
+  .modal .ok-btn { background-color:#2196F3; color:white; }
+  .modal .cancel-btn { background-color:grey; color:white; }
+</style>
+</head>
+<body>
+
+<h1>🎯 My Wallet</h1>
+<div>Current Balance:</div>
+<div id="balance">0</div>
+<div id="reset-countdown">Reset in: calculating...</div>
+
+<div class="section">
+  <h2>🛒 Shop</h2>
+  <div id="shop"></div>
+</div>
+
+<div class="section">
+  <h2>🛠 Workshop (Earn Points)</h2>
+  <div id="workshop"></div>
+</div>
+
+<!-- Modal -->
+<div id="modal-bg" class="modal-bg" style="display:none;">
+  <div class="modal">
+    <div id="modal-text"></div>
+    <button id="modal-ok" class="ok-btn">OK</button>
+    <button id="modal-cancel" class="cancel-btn">Cancel</button>
+  </div>
+</div>
+
+<script>
+let balance = parseInt(localStorage.getItem('balance')) || 0;
+
+// --- Biweekly Reset ---
+const resetValue = 100; // reset to 100 points
+function getNextBiweeklyTimestamp() {
+  const startDate = new Date(2025,0,6); // first reset reference, Monday Jan 6 2025
+  const now = new Date();
+  const diff = now - startDate;
+  const twoWeeks = 14*24*60*60*1000;
+  const periodsPassed = Math.floor(diff/twoWeeks);
+  const nextReset = startDate.getTime() + (periodsPassed+1)*twoWeeks;
+  return nextReset;
+}
+function updateCountdown() {
+  const now = Date.now();
+  const next = getNextBiweeklyTimestamp();
+  const diff = next - now;
+  const days = Math.floor(diff/(1000*60*60*24));
+  const hours = Math.floor((diff%(1000*60*60*24))/(1000*60*60));
+  const minutes = Math.floor((diff%(1000*60*60))/(1000*60));
+  const seconds = Math.floor((diff%(1000*60))/1000);
+  document.getElementById('reset-countdown').textContent = `Next biweekly reset in: ${days}d ${hours}h ${minutes}m ${seconds}s`;
+}
+function biweeklyReset() {
+  if(balance>resetValue) balance = resetValue;
+  localStorage.setItem('balance',balance);
+  updateDisplay();
+}
+setInterval(updateCountdown,1000);
+
+// --- Balance functions ---
+function updateDisplay(){ document.getElementById('balance').textContent=balance; }
+function changeBalance(amount){ if(balance+amount<0){ alert("❌ Not enough points!"); return false; } balance+=amount; localStorage.setItem('balance',balance); updateDisplay(); return true; }
+
+// --- Helper functions ---
+function getTodayString(){ return (new Date()).toISOString().split('T')[0]; }
+function loadUsage(){ const raw=localStorage.getItem('usageData'); return raw?JSON.parse(raw):{} }
+function saveUsage(data){ localStorage.setItem('usageData',JSON.stringify(data)); }
+
+function resetUsageIfNeeded(key, limitType){
+  const usage = loadUsage(); if(!usage[key]) return {count:0, periodStart:null};
+  if(limitType==='daily'){ const today=getTodayString(); if(usage[key].periodStart!==today){ usage[key].count=0; usage[key].periodStart=today; saveUsage(usage); } }
+  return usage[key];
+}
+function incrementUsage(key, limitType){ const usage=loadUsage(); if(!usage[key]){ if(limitType==='daily') usage[key]={count:0, periodStart:getTodayString()}; else usage[key]={count:0, periodStart:null}; } usage[key].count++; saveUsage(usage); }
+
+// --- Modal ---
+const modalBg = document.getElementById('modal-bg');
+const modalText = document.getElementById('modal-text');
+const modalOk = document.getElementById('modal-ok');
+const modalCancel = document.getElementById('modal-cancel');
+
+function showModal(message, callbackOk){
+  modalText.textContent = message;
+  modalBg.style.display='flex';
+  modalOk.onclick = ()=>{ modalBg.style.display='none'; callbackOk(); };
+  modalCancel.onclick = ()=>{ modalBg.style.display='none'; };
+}
+
+// --- SHOP ---
+const shopItems = [
+  { name:"📺 YouTube (10 min)", basePrice:10, bonusPrice:5, key:'yt', limitType:'daily', bonusCount:1 },
+  { name:"🎮 Games (15 min)", basePrice:20, bonusPrice:10, key:'games', limitType:'daily', bonusCount:1 },
+  { name:"🎮 Games + YouTube (25 min)", price:60 },
+  { name:"🎵 Music (30 min)", price:15 },
+  { name:"🍫 Sweet treat break (10 min)", price:25, limitType:'daily', max:2, key:'sweetTreatShop' },
+  { name:"🧑‍🤝‍🧑 Hangout", price:30 }
+];
+
+function renderShop(){
+  const shopDiv=document.getElementById('shop'); shopDiv.innerHTML="";
+  shopItems.forEach(item=>{
+    const itemDiv=document.createElement('div'); itemDiv.className="item-box";
+    const leftDiv=document.createElement('div'); leftDiv.className="item-left";
+
+    const title=document.createElement('div'); title.className="item-title"; title.textContent=item.name;
+
+    let currentPrice=item.basePrice||item.price;
+    let bonusActive=false;
+    let usageInfo;
+    if(item.bonusPrice && item.key){
+      const usage=resetUsageIfNeeded(item.key,item.limitType);
+      if(usage.count<item.bonusCount){ currentPrice=item.bonusPrice; bonusActive=true; }
+      usageInfo=document.createElement('div'); usageInfo.className="usage-info";
+      usageInfo.textContent=`Bonuses used: ${Math.min(usage.count,item.bonusCount)}/${item.bonusCount}`;
+      if(usage.count>=item.bonusCount) usageInfo.classList.add("bonus-used");
+    }
+
+    const priceDiv=document.createElement('div'); priceDiv.className="item-desc"; priceDiv.textContent=`Price: ${currentPrice} points`;
+
+    leftDiv.appendChild(title); leftDiv.appendChild(priceDiv);
+    if(usageInfo) leftDiv.appendChild(usageInfo);
+
+    const button=document.createElement('button'); button.className="item-btn"; button.textContent="Buy";
+    button.onclick=()=>{ showModal(`Do you want to buy: ${item.name} for ${currentPrice} points?`, ()=>{
+      if(item.bonusPrice && item.key){ incrementUsage(item.key,item.limitType); }
+      if(changeBalance(-currentPrice)){ renderShop(); }
+    }); }
+
+    itemDiv.appendChild(leftDiv); itemDiv.appendChild(button);
+    if(bonusActive){ const bonusStar=document.createElement('div'); bonusStar.className="bonus-star"; bonusStar.textContent="BONUS"; itemDiv.appendChild(bonusStar); }
+    shopDiv.appendChild(itemDiv);
+  });
+}
+
+// --- WORKSHOP ---
+const workshopItems = [
+  { name: "Data analysis & graph 30min", basePoints:10, bonusPoints:30, bonusCount:1, limitType:'weekly', key:'graph' },
+  { name: "Physics homework 45min", basePoints:20, bonusPoints:35, bonusCount:1, limitType:'weekly', key:'homework' },
+  { name: "National competition completion 2h", basePoints:70, bonusPoints:85, bonusCount:2, limitType:'weekly', key:'national' },
+  { name: "County competition completion 2h", basePoints:60, bonusPoints:80, bonusCount:1, limitType:'weekly', key:'county' },
+  { name: "City competition completion 1.5h", basePoints:40, bonusPoints:40, bonusCount:0, limitType:'weekly', key:'city' },
+  { name: "Additional physics problems 1.5h", basePoints:45, bonusPoints:60, bonusCount:1, limitType:'weekly', key:'additional' },
+  { name: "Misc physics 45min", basePoints:20, bonusPoints:20, bonusCount:0, limitType:'weekly', key:'misc' },
+  { name: "Geography 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'geography' },
+  { name: "History 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'history' },
+  { name: "Psychology 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'psychology' },
+  { name: "Gym", basePoints:35, bonusPoints:75, bonusCount:3, limitType:'weekly', key:'gym' }
+];
+
+function getMondayTimestamp(){ const now=new Date(); const day=now.getDay(); const diff=now.getDate()-day+(day===0?-6:1); const monday=new Date(now.setDate(diff)); monday.setHours(0,0,0,0); return monday.getTime(); }
+
+function resetWorkshopUsageIfNeeded(key, limitType){
+  const usage=loadUsage(); if(!usage[key]) return {count:0, periodStart:null};
+  if(limitType==='weekly'){
+    const mondayTs=getMondayTimestamp();
+    if(usage[key].periodStart===null || usage[key].periodStart<mondayTs){ usage[key].count=0; usage[key].periodStart=mondayTs; saveUsage(usage); }
+  }
+  return usage[key];
+}
+function incrementWorkshopUsage(key, limitType){
+  const usage=loadUsage(); if(!usage[key]){ if(limitType==='weekly') usage[key]={count:0, periodStart:getMondayTimestamp()}; else usage[key]={count:0, periodStart:null}; }
+  usage[key].count++; saveUsage(usage);
+}
+
+function renderWorkshop(){
+  const workshopDiv=document.getElementById('workshop'); workshopDiv.innerHTML="";
+  workshopItems.forEach(item=>{
+    const itemDiv=document.createElement('div'); itemDiv.className="item-box";
+    const leftDiv=document.createElement('div'); leftDiv.className="item-left";
+
+    const usageData=resetWorkshopUsageIfNeeded(item.key,item.limitType);
+    let pointsToShow=item.basePoints;
+    let bonusActive=false;
+    if(item.bonusCount && usageData.count<item.bonusCount){ pointsToShow=item.bonusPoints; bonusActive=true; }
+
+    const title=document.createElement('div'); title.className="item-title"; title.textContent=item.name;
+    const rewardDiv=document.createElement('div'); rewardDiv.className="item-desc"; rewardDiv.textContent=`Reward: ${pointsToShow} points`;
+
+    let usageInfo;
+    if(item.bonusCount>0){ usageInfo=document.createElement('div'); usageInfo.className="usage-info"; usageInfo.textContent=`Bonuses used: ${Math.min(usageData.count,item.bonusCount)}/${item.bonusCount}`; if(usageData.count>=item.bonusCount) usageInfo.classList.add("bonus-used"); }
+
+    leftDiv.appendChild(title); leftDiv.appendChild(rewardDiv);
+    if(usageInfo) leftDiv.appendChild(usageInfo);
+
+    const button=document.createElement('button'); button.className="item-btn"; button.textContent="Log Task";
+    button.onclick=()=>{ showModal(`Do you want to log task: ${item.name} (+${pointsToShow} points)?`, ()=>{
+      if(item.bonusCount) incrementWorkshopUsage(item.key,item.limitType);
+      changeBalance(pointsToShow); renderWorkshop();
+    }); }
+
+    itemDiv.appendChild(leftDiv); itemDiv.appendChild(button);
+    if(bonusActive){ const bonusStar=document.createElement('div'); bonusStar.className="bonus-star"; bonusStar.textContent="BONUS"; itemDiv.appendChild(bonusStar); }
+    workshopDiv.appendChild(itemDiv);
+  });
+}
+
+updateDisplay();
+renderShop();
+renderWorkshop();
+setInterval(()=>{ renderShop(); renderWorkshop(); updateCountdown(); },60000);
+</script>
+</body>
+</html>
