@@ -119,9 +119,11 @@ const shopItems = [
   { name:"📺 YouTube (10 min)", basePrice:10, bonusPrice:5, key:'yt', limitType:'daily', bonusCount:1 },
   { name:"🎮 Games (15 min)", basePrice:20, bonusPrice:10, key:'games', limitType:'daily', bonusCount:1 },
   { name:"🎮 Games + YouTube (25 min)", price:60 },
-  { name:"🎵 Music (30 min)", price:15 },
-  { name:"🍫 Sweet treat break (10 min)", price:25, limitType:'daily', max:2, key:'sweetTreatShop' },
-  { name:"🧑‍🤝‍🧑 Hangout", price:30 }
+  { name:"🎵 Music (30 min)", price:10 }, // updated per previous balance change
+  { name:"🍫 Sweet treat break (10 min)", price:15, limitType:'daily', max:2, key:'sweetTreatShop' }, // reworked
+  { name:"🧑‍🤝‍🧑 Hangout", price:0, requirePoints:60 }, // reworked
+  { name:"🕛 20 minutes past midnight", price:5 }, // new
+  { name:"💬 Messaging 5min", basePrice:2, bonusPrice:0, key:'messaging', limitType:'daily', bonusCount:2 } // new
 ];
 
 function renderShop(){
@@ -135,7 +137,7 @@ function renderShop(){
     let currentPrice=item.basePrice||item.price;
     let bonusActive=false;
     let usageInfo;
-    if(item.bonusPrice && item.key){
+    if(item.bonusPrice !== undefined && item.key){
       const usage=resetUsageIfNeeded(item.key,item.limitType);
       if(usage.count<item.bonusCount){ currentPrice=item.bonusPrice; bonusActive=true; }
       usageInfo=document.createElement('div'); usageInfo.className="usage-info";
@@ -149,10 +151,13 @@ function renderShop(){
     if(usageInfo) leftDiv.appendChild(usageInfo);
 
     const button=document.createElement('button'); button.className="item-btn"; button.textContent="Buy";
-    button.onclick=()=>{ showModal(`Do you want to buy: ${item.name} for ${currentPrice} points?`, ()=>{
-      if(item.bonusPrice && item.key){ incrementUsage(item.key,item.limitType); }
-      if(changeBalance(-currentPrice)){ renderShop(); }
-    }); }
+    button.onclick=()=>{ 
+      showModal(`Do you want to buy: ${item.name} for ${currentPrice} points?`, ()=>{
+        if(item.requirePoints && balance<item.requirePoints){ alert("You need "+item.requirePoints+" points today to use this item!"); return; }
+        if(item.bonusPrice !== undefined && item.key){ incrementUsage(item.key,item.limitType); }
+        if(changeBalance(-currentPrice)){ renderShop(); }
+      }); 
+    }
 
     itemDiv.appendChild(leftDiv); itemDiv.appendChild(button);
     if(bonusActive){ const bonusStar=document.createElement('div'); bonusStar.className="bonus-star"; bonusStar.textContent="BONUS"; itemDiv.appendChild(bonusStar); }
@@ -172,7 +177,14 @@ const workshopItems = [
   { name: "Geography 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'geography' },
   { name: "History 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'history' },
   { name: "Psychology 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'psychology' },
-  { name: "Gym", basePoints:35, bonusPoints:75, bonusCount:3, limitType:'weekly', key:'gym' }
+  { name: "Gym", basePoints:35, bonusPoints:60, bonusCount:3, limitType:'weekly', key:'gym' }, // nerfed
+  // NEW workshop items
+  { name: "Schoolday done", basePoints:30, bonusPoints:30, bonusCount:0, limitType:'weekly', key:'schoolday' },
+  { name: "School math 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolmath' },
+  { name: "School chemistry 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolchem' },
+  { name: "Programming 30 min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'programming' },
+  { name: "Homework reading 20min", basePoints:5, bonusPoints:15, bonusCount:2, limitType:'weekly', key:'homeworkreading' },
+  { name: "Concept teaching 10min", basePoints:2, bonusPoints:2, bonusCount:0, limitType:'weekly', key:'concept' }
 ];
 
 function getMondayTimestamp(){ const now=new Date(); const day=now.getDay(); const diff=now.getDate()-day+(day===0?-6:1); const monday=new Date(now.setDate(diff)); monday.setHours(0,0,0,0); return monday.getTime(); }
