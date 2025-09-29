@@ -60,7 +60,7 @@ let balance = parseInt(localStorage.getItem('balance')) || 0;
 // --- Biweekly Reset ---
 const resetValue = 100; // reset to 100 points
 function getNextBiweeklyTimestamp() {
-  const startDate = new Date(2025,0,6); // first reset reference, Monday Jan 6 2025
+  const startDate = new Date(2025,0,6);
   const now = new Date();
   const diff = now - startDate;
   const twoWeeks = 14*24*60*60*1000;
@@ -87,10 +87,33 @@ setInterval(updateCountdown,1000);
 
 // --- Balance functions ---
 function updateDisplay(){ document.getElementById('balance').textContent=balance; }
-function changeBalance(amount){ if(balance+amount<0){ alert("❌ Not enough points!"); return false; } balance+=amount; localStorage.setItem('balance',balance); updateDisplay(); return true; }
 
-// --- Helper functions ---
+// --- Daily Earned Tracker ---
 function getTodayString(){ return (new Date()).toISOString().split('T')[0]; }
+function getTodayEarned(){
+  const earned = JSON.parse(localStorage.getItem("dailyEarned")) || {};
+  const today = getTodayString();
+  return earned[today] || 0;
+}
+function addTodayEarned(amount){
+  if(amount > 0){
+    const earned = JSON.parse(localStorage.getItem("dailyEarned")) || {};
+    const today = getTodayString();
+    earned[today] = (earned[today] || 0) + amount;
+    localStorage.setItem("dailyEarned", JSON.stringify(earned));
+  }
+}
+
+function changeBalance(amount){
+  if(balance+amount<0){ alert("❌ Not enough points!"); return false; }
+  balance+=amount;
+  if(amount > 0) addTodayEarned(amount);
+  localStorage.setItem('balance',balance);
+  updateDisplay();
+  return true;
+}
+
+// --- Usage data helpers ---
 function loadUsage(){ const raw=localStorage.getItem('usageData'); return raw?JSON.parse(raw):{} }
 function saveUsage(data){ localStorage.setItem('usageData',JSON.stringify(data)); }
 
@@ -117,13 +140,16 @@ function showModal(message, callbackOk){
 // --- SHOP ---
 const shopItems = [
   { name:"📺 YouTube (10 min)", basePrice:10, bonusPrice:5, key:'yt', limitType:'daily', bonusCount:1 },
-  { name:"🎮 Games (15 min)", basePrice:20, bonusPrice:10, key:'games', limitType:'daily', bonusCount:1 },
+  { name:"🎮 Games (10 min)", basePrice:10, bonusPrice:5, key:'games', limitType:'daily', bonusCount:1 }, // Updated
   { name:"🎮 Games + YouTube (25 min)", price:60 },
-  { name:"🎵 Music (30 min)", price:10 }, // updated per previous balance change
-  { name:"🍫 Sweet treat break (10 min)", price:15, limitType:'daily', max:2, key:'sweetTreatShop' }, // reworked
-  { name:"🧑‍🤝‍🧑 Hangout", price:0, requirePoints:60 }, // reworked
-  { name:"🕛 20 minutes past midnight", price:5 }, // new
-  { name:"💬 Messaging 5min", basePrice:2, bonusPrice:0, key:'messaging', limitType:'daily', bonusCount:2 } // new
+  { name:"🎵 Music (30 min)", price:10 },
+  { name:"🍫 Sweet treat break (10 min)", price:15, limitType:'daily', max:2, key:'sweetTreatShop' },
+  { name:"🧑‍🤝‍🧑 Hangout", price:0, requirePoints:60 },
+  { name:"🕛 20 minutes past midnight", price:5 },
+  { name:"💬 Messaging 5min", basePrice:2, bonusPrice:0, key:'messaging', limitType:'daily', bonusCount:2 },
+  { name:"🔕 Turn off DND", basePrice:1, bonusPrice:0, key:'dnd', limitType:'daily', bonusCount:3 },
+  { name:"🆕 nj", price:20 },
+  { name:"✅ Corrector wearing", price:20 }
 ];
 
 function renderShop(){
@@ -153,7 +179,12 @@ function renderShop(){
     const button=document.createElement('button'); button.className="item-btn"; button.textContent="Buy";
     button.onclick=()=>{ 
       showModal(`Do you want to buy: ${item.name} for ${currentPrice} points?`, ()=>{
-        if(item.requirePoints && balance<item.requirePoints){ alert("You need "+item.requirePoints+" points today to use this item!"); return; }
+        if(item.requirePoints){
+          if(getTodayEarned() < item.requirePoints){
+            alert("You need to EARN "+item.requirePoints+" points today to use this item!");
+            return;
+          }
+        }
         if(item.bonusPrice !== undefined && item.key){ incrementUsage(item.key,item.limitType); }
         if(changeBalance(-currentPrice)){ renderShop(); }
       }); 
@@ -177,14 +208,14 @@ const workshopItems = [
   { name: "Geography 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'geography' },
   { name: "History 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'history' },
   { name: "Psychology 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'psychology' },
-  { name: "Gym", basePoints:35, bonusPoints:60, bonusCount:3, limitType:'weekly', key:'gym' }, // nerfed
-  // NEW workshop items
+  { name: "Gym", basePoints:25, bonusPoints:50, bonusCount:3, limitType:'weekly', key:'gym' }, // Updated
   { name: "Schoolday done", basePoints:30, bonusPoints:30, bonusCount:0, limitType:'weekly', key:'schoolday' },
   { name: "School math 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolmath' },
   { name: "School chemistry 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolchem' },
   { name: "Programming 30 min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'programming' },
   { name: "Homework reading 20min", basePoints:5, bonusPoints:15, bonusCount:2, limitType:'weekly', key:'homeworkreading' },
-  { name: "Concept teaching 10min", basePoints:2, bonusPoints:2, bonusCount:0, limitType:'weekly', key:'concept' }
+  { name: "Concept teaching 10min", basePoints:2, bonusPoints:2, bonusCount:0, limitType:'weekly', key:'concept' },
+  { name: "nj", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'njworkshop' }
 ];
 
 function getMondayTimestamp(){ const now=new Date(); const day=now.getDay(); const diff=now.getDate()-day+(day===0?-6:1); const monday=new Date(now.setDate(diff)); monday.setHours(0,0,0,0); return monday.getTime(); }
