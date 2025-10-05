@@ -12,7 +12,7 @@
   .section { margin-top:50px; }
   .item-box { background:white; padding:15px; margin:15px auto; width:95%; max-width:500px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.1); display:flex; justify-content:space-between; position:relative; align-items:center; }
   .item-left { text-align:left; flex-grow:1; }
-  .item-title { font-size:18px; font-weight:bold; }
+  .item-title { font-size:18px; font-weight:bold; display:flex; align-items:center; }
   .item-desc { color:#888; font-size:14px; margin-top:5px; }
   .item-btn { background-color:#2196F3; color:white; padding:10px 16px; font-size:14px; border:none; border-radius:6px; cursor:pointer; white-space:nowrap; min-width:120px; }
   .item-btn:disabled { background-color:#aaa; cursor:not-allowed; }
@@ -26,6 +26,15 @@
   .modal button { margin:10px 5px; padding:8px 16px; border:none; border-radius:5px; cursor:pointer; font-size:14px; }
   .modal .ok-btn { background-color:#2196F3; color:white; }
   .modal .cancel-btn { background-color:grey; color:white; }
+
+  /* Info button style */
+  .info-btn {
+  width:24px; height:24px; border-radius:50%; background:#aaa; color:white;
+  font-weight:bold; border:none; margin-left:5px; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; font-size:16px;
+  vertical-align:middle;
+}
+
 </style>
 </head>
 <body>
@@ -58,7 +67,7 @@
 let balance = parseInt(localStorage.getItem('balance')) || 0;
 
 // --- Biweekly Reset ---
-const resetValue = 100; // reset to 100 points
+const resetValue = 100;
 function getNextBiweeklyTimestamp() {
   const startDate = new Date(2025,0,6);
   const now = new Date();
@@ -118,11 +127,27 @@ function loadUsage(){ const raw=localStorage.getItem('usageData'); return raw?JS
 function saveUsage(data){ localStorage.setItem('usageData',JSON.stringify(data)); }
 
 function resetUsageIfNeeded(key, limitType){
-  const usage = loadUsage(); if(!usage[key]) return {count:0, periodStart:null};
-  if(limitType==='daily'){ const today=getTodayString(); if(usage[key].periodStart!==today){ usage[key].count=0; usage[key].periodStart=today; saveUsage(usage); } }
+  const usage = loadUsage(); 
+  if(!usage[key]) return {count:0, periodStart:null};
+  if(limitType==='daily'){ 
+    const today=getTodayString(); 
+    if(usage[key].periodStart!==today){ 
+      usage[key].count=0; 
+      usage[key].periodStart=today; 
+      saveUsage(usage); 
+    } 
+  }
   return usage[key];
 }
-function incrementUsage(key, limitType){ const usage=loadUsage(); if(!usage[key]){ if(limitType==='daily') usage[key]={count:0, periodStart:getTodayString()}; else usage[key]={count:0, periodStart:null}; } usage[key].count++; saveUsage(usage); }
+function incrementUsage(key, limitType){ 
+  const usage=loadUsage(); 
+  if(!usage[key]){ 
+    if(limitType==='daily') usage[key]={count:0, periodStart:getTodayString()}; 
+    else usage[key]={count:0, periodStart:null}; 
+  } 
+  usage[key].count++; 
+  saveUsage(usage); 
+}
 
 // --- Modal ---
 const modalBg = document.getElementById('modal-bg');
@@ -133,15 +158,16 @@ const modalCancel = document.getElementById('modal-cancel');
 function showModal(message, callbackOk){
   modalText.textContent = message;
   modalBg.style.display='flex';
-  modalOk.onclick = ()=>{ modalBg.style.display='none'; callbackOk(); };
+  modalOk.style.display='inline-block';
+  modalCancel.style.display='inline-block';
+  modalOk.onclick = ()=>{ modalBg.style.display='none'; if(callbackOk) callbackOk(); };
   modalCancel.onclick = ()=>{ modalBg.style.display='none'; };
 }
 
 // --- SHOP ---
 const shopItems = [
   { name:"📺 YouTube (10 min)", basePrice:10, bonusPrice:5, key:'yt', limitType:'daily', bonusCount:1 },
-  { name:"🎮 Games (10 min)", basePrice:10, bonusPrice:5, key:'games', limitType:'daily', bonusCount:1 }, // Updated
-  { name:"🎮 Games + YouTube (25 min)", price:60 },
+  { name:"🎮 Games (10 min)", basePrice:10, bonusPrice:5, key:'games', limitType:'daily', bonusCount:1 },
   { name:"🎵 Music (30 min)", price:10 },
   { name:"🍫 Sweet treat break (10 min)", price:15, limitType:'daily', max:2, key:'sweetTreatShop' },
   { name:"🧑‍🤝‍🧑 Hangout", price:0, requirePoints:60 },
@@ -152,13 +178,37 @@ const shopItems = [
   { name:"✅ Corrector wearing", price:20 }
 ];
 
+const infoTexts = {
+  "📺 YouTube (10 min)":"10 minutes worth of watching youtube videos, must be long form. Scrolling through the feed trying to find videos mindlessly is not allowed. Must have an idea of what to watch before purchasing.",
+  "🎮 Games (10 min)":"10 minutes worth of playing games. No limitation on what game is played.",
+  "🎵 Music (30 min)":"30 minutes worth of listening to music and focusing solely on it. Music is allowed for free in the background for walking, going to the gym. Lyricless music is allowed for free in the background for studying, only if it is not a distraction in any way.",
+  "🍫 Sweet treat break (10 min)":"10 minutes worth of eating sweets, only need to pay when the treat is a break from doing another action. No need to pay if it is a dessert after a meal. Allowed to eat sweets without paying if eaten while hanging out, in school etc.",
+  "🧑‍🤝‍🧑 Hangout":"Can be bought for free if you earned at least 60 points today, needs to be bought for any hangout longer than 30 to 45 expected minutes.",
+  "🕛 20 minutes past midnight":"You must pay 5 points for every 20 minutes you spend past your bedtime doing something other than sleeping or trying to fall asleep. The bedtime depends on the shift during the weekdays, and the weekends have their own bedtimes. Morning school-11:30PM (must wake up at 6:30AM); Afternoon school-00:00 (must wake up at 8:30 AM); Weekends- 01:00AM (must wake up at 10:00AM).",
+  "💬 Messaging 5min":"For every 5 minutes of messaging, you must spend 2 points. Messaging is free if it's school related.",
+  "🔕 Turn off DND":"You must pay a point every time you check your notifications or read messages. No need to pay to check for missed calls.",
+  "🆕 nj":":)",
+  "✅ Corrector wearing":"Must pay 20 points if you didn't wear your back corrector during the day, allowed to not wear it in school if you have pe."
+};
+
 function renderShop(){
   const shopDiv=document.getElementById('shop'); shopDiv.innerHTML="";
   shopItems.forEach(item=>{
     const itemDiv=document.createElement('div'); itemDiv.className="item-box";
     const leftDiv=document.createElement('div'); leftDiv.className="item-left";
 
-    const title=document.createElement('div'); title.className="item-title"; title.textContent=item.name;
+    const title=document.createElement('div'); title.className="item-title"; 
+    title.textContent=item.name;
+
+    if(infoTexts[item.name]){
+      const infoBtn=document.createElement('button');
+      infoBtn.textContent="i";
+      infoBtn.className="info-btn";
+      infoBtn.onclick=()=>{ 
+        showModal(infoTexts[item.name]);
+      };
+      title.appendChild(infoBtn);
+    }
 
     let currentPrice=item.basePrice||item.price;
     let bonusActive=false;
@@ -198,39 +248,49 @@ function renderShop(){
 
 // --- WORKSHOP ---
 const workshopItems = [
-  { name: "Data analysis & graph 30min", basePoints:10, bonusPoints:30, bonusCount:1, limitType:'weekly', key:'graph' },
-  { name: "Physics homework 45min", basePoints:20, bonusPoints:35, bonusCount:1, limitType:'weekly', key:'homework' },
-  { name: "National competition completion 2h", basePoints:70, bonusPoints:85, bonusCount:2, limitType:'weekly', key:'national' },
-  { name: "County competition completion 2h", basePoints:60, bonusPoints:80, bonusCount:1, limitType:'weekly', key:'county' },
-  { name: "City competition completion 1.5h", basePoints:40, bonusPoints:40, bonusCount:0, limitType:'weekly', key:'city' },
-  { name: "Additional physics problems 1.5h", basePoints:45, bonusPoints:60, bonusCount:1, limitType:'weekly', key:'additional' },
-  { name: "Misc physics 45min", basePoints:20, bonusPoints:20, bonusCount:0, limitType:'weekly', key:'misc' },
-  { name: "Geography 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'geography' },
-  { name: "History 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'history' },
-  { name: "Psychology 20min", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'psychology' },
-  { name: "Gym", basePoints:25, bonusPoints:50, bonusCount:3, limitType:'weekly', key:'gym' }, // Updated
-  { name: "Schoolday done", basePoints:30, bonusPoints:30, bonusCount:0, limitType:'weekly', key:'schoolday' },
-  { name: "School math 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolmath' },
-  { name: "School chemistry 30min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolchem' },
-  { name: "Programming 30 min", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'programming' },
-  { name: "Homework reading 20min", basePoints:5, bonusPoints:15, bonusCount:2, limitType:'weekly', key:'homeworkreading' },
-  { name: "Concept teaching 10min", basePoints:2, bonusPoints:2, bonusCount:0, limitType:'weekly', key:'concept' },
-  { name: "nj", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'njworkshop' }
+  { name: "Data analysis & graph", basePoints:10, bonusPoints:10, bonusCount:1, limitType:'weekly', key:'graph', info:"A 10 point reward for every time you analyze experimental data and draw a graph on millimeter paper. Both real experiments and thought experiments count." },
+  { name: "Physics homework", basePoints:20, bonusPoints:20, bonusCount:0, limitType:'weekly', key:'homework', info:"A 20 points reward for finishing 5 personalized homework problems." },
+  { name: "National physics competition completion", basePoints:70, bonusPoints:85, bonusCount:2, limitType:'weekly', key:'national', info:"A 70 point reward for every time you fully finish the 5 problems given in a national competition." },
+  { name: "County competition completion", basePoints:55, bonusPoints:70, bonusCount:1, limitType:'weekly', key:'county', info:"A 55 point reward for every time you fully finish the 5 problems given in a county competition." },
+  { name: "City competition completion", basePoints:40, bonusPoints:40, bonusCount:0, limitType:'weekly', key:'city', info:"A 40 point reward for every time you fully finish the 5 problems given in a city competition." },
+  { name: "Additional physics problems", basePoints:20, bonusPoints:40, bonusCount:1, limitType:'weekly', key:'additional', info:"A 20 point reward for doing half the problems given at the additional class, for doing them all you get 40 points." },
+  { name: "Misc physics", basePoints:20, bonusPoints:20, bonusCount:0, limitType:'weekly', key:'misc', info:"A 20 point reward for doing anything physics for 45 minutes. It must be you doing something, watching physics videos and similar things don't count." },
+  { name: "Geography lesson", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'geography', info:"A 5 point reward for learning a geography lesson." },
+  { name: "History lesson", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'history', info:"A 5 point reward for learning a history lesson." },
+  { name: "Psychology lesson", basePoints:5, bonusPoints:15, bonusCount:1, limitType:'weekly', key:'psychology', info:"A 5 point reward for learning a psychology lesson." },
+  { name: "Gym", basePoints:25, bonusPoints:50, bonusCount:3, limitType:'weekly', key:'gym', info:"A 25 point reward for having a fulfilling workout. It must be at least tiring and it must have at least 4 different exercises." },
+  { name: "Schoolday done", basePoints:30, bonusPoints:30, bonusCount:0, limitType:'weekly', key:'schoolday', info:"A 30 point reward for finishing a full school day. Additional classes on saturdays and sundays do not count." },
+  { name: "School math", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolmath', info:"A 10 point reward for productively doing school-level math for 30 minutes." },
+  { name: "School chemistry", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'schoolchem', info:"A 10 point reward for productively doing school-level chemistry for 30 minutes." },
+  { name: "Programming", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'programming', info:"A 10 point reward for productively doing school-level programming for 30 minutes." },
+  { name: "Homework reading", basePoints:5, bonusPoints:15, bonusCount:2, limitType:'weekly', key:'homeworkreading', info:"5 points for reading a homework chapter, bonus 10 points if you do it well. Can only get bonus twice per week." },
+  { name: "Concept teaching", basePoints:2, bonusPoints:2, bonusCount:0, limitType:'weekly', key:'concept', info:"2 points for teaching a concept clearly to someone." },
+  { name: "nj", basePoints:10, bonusPoints:10, bonusCount:0, limitType:'weekly', key:'njworkshop', info:":)" }
 ];
 
 function getMondayTimestamp(){ const now=new Date(); const day=now.getDay(); const diff=now.getDate()-day+(day===0?-6:1); const monday=new Date(now.setDate(diff)); monday.setHours(0,0,0,0); return monday.getTime(); }
 
 function resetWorkshopUsageIfNeeded(key, limitType){
-  const usage=loadUsage(); if(!usage[key]) return {count:0, periodStart:null};
+  const usage=loadUsage(); 
+  if(!usage[key]) return {count:0, periodStart:null};
   if(limitType==='weekly'){
     const mondayTs=getMondayTimestamp();
-    if(usage[key].periodStart===null || usage[key].periodStart<mondayTs){ usage[key].count=0; usage[key].periodStart=mondayTs; saveUsage(usage); }
+    if(usage[key].periodStart===null || usage[key].periodStart<mondayTs){ 
+      usage[key].count=0; 
+      usage[key].periodStart=mondayTs; 
+      saveUsage(usage); 
+    }
   }
   return usage[key];
 }
 function incrementWorkshopUsage(key, limitType){
-  const usage=loadUsage(); if(!usage[key]){ if(limitType==='weekly') usage[key]={count:0, periodStart:getMondayTimestamp()}; else usage[key]={count:0, periodStart:null}; }
-  usage[key].count++; saveUsage(usage);
+  const usage=loadUsage(); 
+  if(!usage[key]){ 
+    if(limitType==='weekly') usage[key]={count:0, periodStart:getMondayTimestamp()}; 
+    else usage[key]={count:0, periodStart:null}; 
+  } 
+  usage[key].count++; 
+  saveUsage(usage); 
 }
 
 function renderWorkshop(){
@@ -245,30 +305,43 @@ function renderWorkshop(){
     if(item.bonusCount && usageData.count<item.bonusCount){ pointsToShow=item.bonusPoints; bonusActive=true; }
 
     const title=document.createElement('div'); title.className="item-title"; title.textContent=item.name;
-    const rewardDiv=document.createElement('div'); rewardDiv.className="item-desc"; rewardDiv.textContent=`Reward: ${pointsToShow} points`;
+    const desc=document.createElement('div'); desc.className="item-desc"; desc.textContent=`Earn: ${pointsToShow} points`;
+    leftDiv.appendChild(title); leftDiv.appendChild(desc);
 
-    let usageInfo;
-    if(item.bonusCount>0){ usageInfo=document.createElement('div'); usageInfo.className="usage-info"; usageInfo.textContent=`Bonuses used: ${Math.min(usageData.count,item.bonusCount)}/${item.bonusCount}`; if(usageData.count>=item.bonusCount) usageInfo.classList.add("bonus-used"); }
+    if(item.bonusCount){
+      const usageInfo=document.createElement('div'); usageInfo.className="usage-info";
+      usageInfo.textContent=`Bonuses used: ${Math.min(usageData.count,item.bonusCount)}/${item.bonusCount}`;
+      if(usageData.count>=item.bonusCount) usageInfo.classList.add("bonus-used");
+      leftDiv.appendChild(usageInfo);
+    }
 
-    leftDiv.appendChild(title); leftDiv.appendChild(rewardDiv);
-    if(usageInfo) leftDiv.appendChild(usageInfo);
+    const btn=document.createElement('button'); btn.className="item-btn"; btn.textContent="Complete";
+    btn.onclick=()=>{ 
+      showModal(`Do you want to complete: ${item.name} for ${pointsToShow} points?`, ()=>{
+        incrementWorkshopUsage(item.key,item.limitType); 
+        changeBalance(pointsToShow); 
+        renderWorkshop();
+      });
+    };
 
-    const button=document.createElement('button'); button.className="item-btn"; button.textContent="Log Task";
-    button.onclick=()=>{ showModal(`Do you want to log task: ${item.name} (+${pointsToShow} points)?`, ()=>{
-      if(item.bonusCount) incrementWorkshopUsage(item.key,item.limitType);
-      changeBalance(pointsToShow); renderWorkshop();
-    }); }
+    // Info button for workshop
+    if(item.info){
+      const infoBtn=document.createElement('button');
+      infoBtn.textContent="i";
+      infoBtn.className="info-btn";
+      infoBtn.onclick=()=>{ showModal(item.info); };
+      title.appendChild(infoBtn);
+    }
 
-    itemDiv.appendChild(leftDiv); itemDiv.appendChild(button);
+    itemDiv.appendChild(leftDiv); itemDiv.appendChild(btn);
     if(bonusActive){ const bonusStar=document.createElement('div'); bonusStar.className="bonus-star"; bonusStar.textContent="BONUS"; itemDiv.appendChild(bonusStar); }
     workshopDiv.appendChild(itemDiv);
   });
 }
 
-updateDisplay();
-renderShop();
-renderWorkshop();
-setInterval(()=>{ renderShop(); renderWorkshop(); updateCountdown(); },60000);
+// --- Init ---
+updateDisplay(); renderShop(); renderWorkshop();
 </script>
+
 </body>
 </html>
