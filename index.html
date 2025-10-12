@@ -44,6 +44,14 @@
 <div id="balance">0</div>
 <div id="reset-countdown">Reset in: calculating...</div>
 
+<!-- Schedule Section -->
+<div id="schedule-section" style="margin:30px 0;">
+  <button id="schedule-btn" style="font-size:18px; background:none; border:none; cursor:pointer;">
+    📅 Schedule 📅
+  </button>
+  <div id="today-schedule"></div>
+</div>
+
 <div class="section">
   <h2>🛒 Shop</h2>
   <div id="shop"></div>
@@ -338,6 +346,315 @@ function renderWorkshop(){
     workshopDiv.appendChild(itemDiv);
   });
 }
+
+// --- SCHEDULE SYSTEM ---
+let schedules = JSON.parse(localStorage.getItem("schedules")) || {};
+let doneScheduleTasks = JSON.parse(localStorage.getItem("doneScheduleTasks") || "{}");
+
+function saveSchedules() {
+  localStorage.setItem("schedules", JSON.stringify(schedules));
+}
+
+// Open calendar modal to select a date
+function openScheduleCalendar() {
+  const container = document.createElement("div");
+  container.innerHTML = `
+    <h3>Select a date to view/edit schedule</h3>
+    <input type="date" id="schedule-date" style="padding:6px; font-size:14px;">
+    <br><br>
+    <button id="open-date-btn" class="ok-btn">Open</button>
+    <button id="cancel-date-btn" class="cancel-btn">Cancel</button>
+  `;
+  modalText.innerHTML = "";
+  modalText.appendChild(container);
+  modalBg.style.display = "flex";
+  modalOk.style.display = "none";
+  modalCancel.style.display = "none";
+
+  document.getElementById("open-date-btn").onclick = () => {
+    const date = document.getElementById("schedule-date").value;
+    if (date) {
+      modalBg.style.display = "none";
+      openScheduleForDate(date);
+    }
+  };
+  document.getElementById("cancel-date-btn").onclick = () => modalBg.style.display = "none";
+}
+
+// View schedule for a specific date
+function openScheduleForDate(date) {
+  const list = schedules[date] || [];
+  const container = document.createElement("div");
+  container.innerHTML = `<h3>Schedule for ${date}</h3>`;
+
+  const listDiv = document.createElement("div");
+  listDiv.style.maxHeight = "300px";
+  listDiv.style.overflowY = "auto";
+  listDiv.style.marginBottom = "10px";
+
+  if (list.length === 0) listDiv.innerHTML = "<p>No tasks scheduled.</p>";
+  else list.forEach(name => {
+    const itemDiv = document.createElement("div");
+    itemDiv.textContent = "• " + name;
+    itemDiv.style.textAlign = "left";
+    listDiv.appendChild(itemDiv);
+  });
+  container.appendChild(listDiv);
+
+  const editBtn = document.createElement("button");
+  editBtn.textContent = "Edit Schedule";
+  editBtn.className = "ok-btn";
+  editBtn.onclick = () => {
+    modalBg.style.display = "none";
+    openEditSchedule(date);
+  };
+  container.appendChild(editBtn);
+
+  const closeBtn = document.createElement("button");
+  closeBtn.textContent = "Close";
+  closeBtn.className = "cancel-btn";
+  closeBtn.onclick = () => modalBg.style.display = "none";
+  container.appendChild(closeBtn);
+
+  modalText.innerHTML = "";
+  modalText.appendChild(container);
+  modalBg.style.display = "flex";
+  modalOk.style.display = "none";
+  modalCancel.style.display = "none";
+}
+
+// Edit schedule for a date
+function openEditSchedule(date) {
+  const container = document.createElement("div");
+  container.innerHTML = `<h3>Edit schedule for ${date}</h3>`;
+
+  const listDiv = document.createElement("div");
+  listDiv.style.maxHeight = "300px";
+  listDiv.style.overflowY = "auto";
+  listDiv.style.marginBottom = "10px";
+
+  const allItems = [...shopItems, ...workshopItems];
+  const currentList = schedules[date] || [];
+
+  allItems.forEach(obj => {
+    const name = obj.name;
+    const count = currentList.filter(x => x === name).length;
+    const itemDiv = document.createElement("div");
+    itemDiv.className = "item-box";
+
+    const left = document.createElement("div");
+    left.className = "item-left";
+
+    const titleDiv = document.createElement("div");
+    titleDiv.className = "item-title";
+    titleDiv.textContent = name + (count > 1 ? ` x${count}` : "");
+    left.appendChild(titleDiv);
+    itemDiv.appendChild(left);
+
+    const btnDiv = document.createElement("div");
+
+    const addBtn = document.createElement("button");
+    addBtn.textContent = "Add";
+    addBtn.className = "item-btn";
+    addBtn.onclick = () => {
+      schedules[date] = schedules[date] || [];
+      schedules[date].push(name);
+      saveSchedules();
+      openEditSchedule(date); // refresh view
+    };
+    btnDiv.appendChild(addBtn);
+
+    const removeBtn = document.createElement("button");
+    removeBtn.textContent = "Remove";
+    removeBtn.className = "item-btn";
+    removeBtn.onclick = () => {
+      if (schedules[date]) {
+        const idx = schedules[date].indexOf(name);
+        if (idx !== -1) schedules[date].splice(idx, 1);
+        saveSchedules();
+        openEditSchedule(date); // refresh view
+      }
+    };
+    btnDiv.appendChild(removeBtn);
+
+    itemDiv.appendChild(btnDiv);
+    listDiv.appendChild(itemDiv);
+  });
+
+  container.appendChild(listDiv);
+
+  const doneBtn = document.createElement("button");
+  doneBtn.textContent = "Done";
+  doneBtn.className = "ok-btn";
+  doneBtn.onclick = () => modalBg.style.display = "none";
+  container.appendChild(doneBtn);
+
+  modalText.innerHTML = "";
+  modalText.appendChild(container);
+  modalBg.style.display = "flex";
+  modalOk.style.display = "none";
+  modalCancel.style.display = "none";
+}
+// Display today's schedule on the main page
+function renderTodaySchedule() {
+  const today = getTodayString();
+  const list = schedules[today] || [];
+  const container = document.getElementById("today-schedule");
+  container.innerHTML = "";
+
+  if (list.length === 0) return;
+
+  const title = document.createElement("h3");
+  title.textContent = "Today's Schedule";
+  container.appendChild(title);
+
+  list.forEach(name => {
+    const itemDiv = document.createElement("div");
+    itemDiv.className = "item-box";
+
+    const left = document.createElement("div");
+    left.className = "item-left";
+
+    const titleDiv = document.createElement("div");
+    titleDiv.className = "item-title";
+    titleDiv.textContent = name;
+    left.appendChild(titleDiv);
+    itemDiv.appendChild(left);
+
+    const doneDiv = document.createElement("div");
+    if (doneScheduleTasks[today]?.includes(name)) {
+      doneDiv.innerHTML = "✅";
+    } else {
+      const btn = document.createElement("button");
+      btn.textContent = "Log Task";
+      btn.className = "item-btn";
+      btn.onclick = () => {
+        doneScheduleTasks[today] = doneScheduleTasks[today] || [];
+        doneScheduleTasks[today].push(name);
+        localStorage.setItem("doneScheduleTasks", JSON.stringify(doneScheduleTasks));
+        renderTodaySchedule();
+      };
+      doneDiv.appendChild(btn);
+    }
+    itemDiv.appendChild(doneDiv);
+    container.appendChild(itemDiv);
+  });
+}
+
+document.getElementById("schedule-btn").onclick = openScheduleCalendar;
+//renderTodaySchedule();
+
+// --- Scheduled Items Display (Mini-boxes like Shop) ---
+function renderScheduledItemsForToday() {
+  const today = getTodayString();
+  const list = schedules[today] || [];
+  const container = document.getElementById("today-schedule");
+  
+  // Add a separate container for the mini-boxes
+  const miniContainer = document.createElement("div");
+  miniContainer.style.display = "flex";
+  miniContainer.style.flexWrap = "wrap";
+  miniContainer.style.justifyContent = "center";
+  miniContainer.style.marginTop = "15px";
+
+  list.forEach(name => {
+    const itemDiv = document.createElement("div");
+    itemDiv.className = "item-box";
+    itemDiv.style.width = "120px";
+    itemDiv.style.flex = "0 0 auto";
+    itemDiv.style.margin = "5px";
+    itemDiv.style.fontSize = "14px";
+
+    const titleDiv = document.createElement("div");
+    titleDiv.className = "item-title";
+    titleDiv.style.fontSize = "14px";
+    titleDiv.style.justifyContent = "center";
+    titleDiv.textContent = name;
+
+    const doneDiv = document.createElement("div");
+    doneDiv.style.marginTop = "5px";
+    doneDiv.style.textAlign = "center";
+
+    // Count how many times task has been logged today
+    const doneCount = doneScheduleTasks[today]?.filter(d => d === name).length || 0;
+    const plannedCount = 1; // default 1, or you can extend it later if planning multiple times
+
+    if (doneCount >= plannedCount) doneDiv.innerHTML = "✅";
+    else doneDiv.textContent = `0/${plannedCount}`;
+
+    itemDiv.appendChild(titleDiv);
+    itemDiv.appendChild(doneDiv);
+    miniContainer.appendChild(itemDiv);
+  });
+
+  container.appendChild(miniContainer);
+}
+// --- DISPLAY SCHEDULE MINI BOXES ---
+function renderScheduledBoxes() {
+  const today = getTodayString();
+  const container = document.getElementById("today-schedule-mini");
+  if (!container) return; // ensure the container exists
+  container.innerHTML = "";
+
+  const todaySchedule = schedules[today] || [];
+  if (todaySchedule.length === 0) return;
+
+  // Count how many times each item is planned
+  const counts = {};
+  todaySchedule.forEach(name => counts[name] = (counts[name] || 0) + 1);
+
+  Object.entries(counts).forEach(([name, plannedCount]) => {
+    const doneCount = (doneScheduleTasks[today]?.filter(d => d === name).length) || 0;
+
+    const box = document.createElement("div");
+    box.className = "item-box";
+    box.style.display = "inline-flex";
+    box.style.alignItems = "center";
+    box.style.margin = "5px";
+    box.style.padding = "5px 10px";
+    box.style.minWidth = "120px";
+    box.style.justifyContent = "space-between";
+
+    const left = document.createElement("div");
+    left.className = "item-left";
+    const title = document.createElement("div");
+    title.className = "item-title";
+    title.textContent = `${name} (${doneCount}/${plannedCount})`;
+    left.appendChild(title);
+    box.appendChild(left);
+
+    const btnDiv = document.createElement("div");
+    if (doneCount >= plannedCount) {
+      btnDiv.innerHTML = "✅";
+    } else {
+      const btn = document.createElement("button");
+      btn.textContent = "Log";
+      btn.className = "item-btn";
+      btn.onclick = () => {
+        doneScheduleTasks[today] = doneScheduleTasks[today] || [];
+        doneScheduleTasks[today].push(name);
+        localStorage.setItem("doneScheduleTasks", JSON.stringify(doneScheduleTasks));
+        renderScheduledBoxes();
+//        renderTodaySchedule(); // optional: refresh main list
+      };
+      btnDiv.appendChild(btn);
+    }
+    box.appendChild(btnDiv);
+    container.appendChild(box);
+  });
+}
+
+// call it after rendering the main schedule
+if (!document.getElementById("today-schedule-mini")) {
+  const miniContainer = document.createElement("div");
+  miniContainer.id = "today-schedule-mini";
+  miniContainer.style.marginTop = "20px";
+  document.getElementById("today-schedule").appendChild(miniContainer);
+}
+renderScheduledBoxes();
+
+// Call this after rendering the regular schedule
+//renderScheduledItemsForToday();
 
 // --- Init ---
 updateDisplay(); renderShop(); renderWorkshop();
