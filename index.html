@@ -545,51 +545,7 @@ document.getElementById("schedule-btn").onclick = openScheduleCalendar;
 //renderTodaySchedule();
 
 // --- Scheduled Items Display (Mini-boxes like Shop) ---
-function renderScheduledItemsForToday() {
-  const today = getTodayString();
-  const list = schedules[today] || [];
-  const container = document.getElementById("today-schedule");
-  
-  // Add a separate container for the mini-boxes
-  const miniContainer = document.createElement("div");
-  miniContainer.style.display = "flex";
-  miniContainer.style.flexWrap = "wrap";
-  miniContainer.style.justifyContent = "center";
-  miniContainer.style.marginTop = "15px";
-
-  list.forEach(name => {
-    const itemDiv = document.createElement("div");
-    itemDiv.className = "item-box";
-    itemDiv.style.width = "120px";
-    itemDiv.style.flex = "0 0 auto";
-    itemDiv.style.margin = "5px";
-    itemDiv.style.fontSize = "14px";
-
-    const titleDiv = document.createElement("div");
-    titleDiv.className = "item-title";
-    titleDiv.style.fontSize = "14px";
-    titleDiv.style.justifyContent = "center";
-    titleDiv.textContent = name;
-
-    const doneDiv = document.createElement("div");
-    doneDiv.style.marginTop = "5px";
-    doneDiv.style.textAlign = "center";
-
-    // Count how many times task has been logged today
-    const doneCount = doneScheduleTasks[today]?.filter(d => d === name).length || 0;
-    const plannedCount = 1; // default 1, or you can extend it later if planning multiple times
-
-    if (doneCount >= plannedCount) doneDiv.innerHTML = "✅";
-    else doneDiv.textContent = `0/${plannedCount}`;
-
-    itemDiv.appendChild(titleDiv);
-    itemDiv.appendChild(doneDiv);
-    miniContainer.appendChild(itemDiv);
-  });
-
-  container.appendChild(miniContainer);
-}
-// --- DISPLAY SCHEDULE MINI BOXES ---
+// --- DISPLAY SCHEDULE MINI BOXES (REPLACEMENT) ---
 function renderScheduledBoxes() {
   const today = getTodayString();
   const container = document.getElementById("today-schedule-mini");
@@ -624,24 +580,103 @@ function renderScheduledBoxes() {
     box.appendChild(left);
 
     const btnDiv = document.createElement("div");
+
     if (doneCount >= plannedCount) {
       btnDiv.innerHTML = "✅";
+      // Optional: visually mark disabled or adjust styling if you want
     } else {
       const btn = document.createElement("button");
       btn.textContent = "Log";
       btn.className = "item-btn";
+
       btn.onclick = () => {
+        // Ensure doneScheduleTasks structure
         doneScheduleTasks[today] = doneScheduleTasks[today] || [];
+
+        // Determine if the item is a workshop item (earning) or a shop item (spending)
+        const workshopItem = workshopItems.find(i => i.name === name);
+        const shopItem = shopItems.find(i => i.name === name);
+
+        // If it's a workshop item -> award points (respect weekly bonus usage)
+        if (workshopItem) {
+          // compute pointsToGive based on weekly usage / bonus
+          const usageData = resetWorkshopUsageIfNeeded(workshopItem.key, workshopItem.limitType);
+          let pointsToGive = workshopItem.basePoints;
+          if (workshopItem.bonusCount && usageData.count < workshopItem.bonusCount) {
+            pointsToGive = workshopItem.bonusPoints;
+          }
+
+          // increment usage (so bonus is consumed if applicable), add points, record done
+          if (workshopItem.bonusCount) incrementWorkshopUsage(workshopItem.key, workshopItem.limitType);
+          changeBalance(pointsToGive);
+
+          // record as done
+          doneScheduleTasks[today].push(name);
+          localStorage.setItem("doneScheduleTasks", JSON.stringify(doneScheduleTasks));
+          // refresh UI
+          renderScheduledBoxes();
+     //     renderTodaySchedule();
+          renderWorkshop(); // keep workshop display in sync (optional)
+          return;
+        }
+
+        // If it's a shop item -> charge points (respect daily bonus usage)
+        if (shopItem) {
+          // determine current price (bonus or base)
+          let currentPrice = shopItem.basePrice !== undefined ? shopItem.basePrice : shopItem.price;
+          if (shopItem.bonusPrice !== undefined && shopItem.key) {
+            const usage = resetUsageIfNeeded(shopItem.key, shopItem.limitType);
+            if (usage.count < shopItem.bonusCount) {
+              currentPrice = shopItem.bonusPrice;
+            }
+          }
+
+          // enforce requirePoints if present
+          if (shopItem.requirePoints) {
+            if (getTodayEarned() < shopItem.requirePoints) {
+              alert("You need to EARN " + shopItem.requirePoints + " points today to use this item!");
+              return; // don't mark done or charge
+            }
+          }
+
+          // attempt to pay
+          if (!changeBalance(-currentPrice)) {
+            // not enough points, abort
+            return;
+          }
+
+          // increment usage (consume bonus) if any
+          if (shopItem.bonusPrice !== undefined && shopItem.key) {
+            incrementUsage(shopItem.key, shopItem.limitType);
+          }
+
+          // record as "done" in schedule (since it was performed/purchased)
+          doneScheduleTasks[today].push(name);
+          localStorage.setItem("doneScheduleTasks", JSON.stringify(doneScheduleTasks));
+
+          // refresh UI
+          renderScheduledBoxes();
+     //     renderTodaySchedule();
+          renderShop(); // keep shop display in sync (optional)
+          return;
+        }
+
+        // If item not found in either list, fallback: just mark done (no points)
         doneScheduleTasks[today].push(name);
         localStorage.setItem("doneScheduleTasks", JSON.stringify(doneScheduleTasks));
         renderScheduledBoxes();
-//        renderTodaySchedule(); // optional: refresh main list
+//     renderTodaySchedule();
+
+
       };
+
       btnDiv.appendChild(btn);
     }
+
     box.appendChild(btnDiv);
     container.appendChild(box);
   });
+
 }
 
 // call it after rendering the main schedule
