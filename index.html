@@ -183,7 +183,15 @@ const shopItems = [
   { name:"💬 Messaging 5min", basePrice:2, bonusPrice:0, key:'messaging', limitType:'daily', bonusCount:2 },
   { name:"🔕 Turn off DND", basePrice:1, bonusPrice:0, key:'dnd', limitType:'daily', bonusCount:3 },
   { name:"🆕 nj", price:20 },
-  { name:"✅ Corrector wearing", price:20 }
+  { name:"✅ Corrector wearing", price:20 },
+	{ 
+  name: "📹 Background YouTube (10min)", 
+  basePrice: 5, 
+  bonusPrice: 0, // free with twice-a-day bonus
+  key: 'bgYoutube', 
+  limitType: 'daily', 
+  bonusCount: 2 
+	},
 ];
 
 const infoTexts = {
@@ -196,7 +204,9 @@ const infoTexts = {
   "💬 Messaging 5min":"For every 5 minutes of messaging, you must spend 2 points. Messaging is free if it's school related.",
   "🔕 Turn off DND":"You must pay a point every time you check your notifications or read messages. No need to pay to check for missed calls.",
   "🆕 nj":":)",
-  "✅ Corrector wearing":"Must pay 20 points if you didn't wear your back corrector during the day, allowed to not wear it in school if you have pe."
+  "✅ Corrector wearing":"Must pay 20 points if you didn't wear your back corrector during the day, allowed to not wear it in school if you have pe.",
+"📹 Background YouTube (10min)": "10 minutes worth of having youtube in the background of doing something productive that is already displayed in the workshop section"
+
 };
 
 function renderShop(){
@@ -256,7 +266,7 @@ function renderShop(){
 
 // --- WORKSHOP ---
 const workshopItems = [
-  { name: "Data analysis & graph", basePoints:10, bonusPoints:10, bonusCount:1, limitType:'weekly', key:'graph', info:"A 10 point reward for every time you analyze experimental data and draw a graph on millimeter paper. Both real experiments and thought experiments count." },
+  { name: "Data analysis & graph", basePoints:10, bonusPoints:30, bonusCount:1, limitType:'weekly', key:'graph', info:"A 10 point reward for every time you analyze experimental data and draw a graph on millimeter paper. Both real experiments and thought experiments count." },
   { name: "Physics homework", basePoints:20, bonusPoints:20, bonusCount:0, limitType:'weekly', key:'homework', info:"A 20 points reward for finishing 5 personalized homework problems." },
   { name: "National physics competition completion", basePoints:70, bonusPoints:85, bonusCount:2, limitType:'weekly', key:'national', info:"A 70 point reward for every time you fully finish the 5 problems given in a national competition." },
   { name: "County competition completion", basePoints:55, bonusPoints:70, bonusCount:1, limitType:'weekly', key:'county', info:"A 55 point reward for every time you fully finish the 5 problems given in a county competition." },
